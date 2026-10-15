@@ -1,0 +1,302 @@
+﻿/* BestDownloader - i18n (Internationalization) Dictionary */
+
+const translations = {
+  ar: {
+    // General
+    appTitle: "BestDownloader - أداة تنزيل الوسائط السريعة والمضغوطة",
+    brandName: "BestDownloader",
+    
+    // Sidebar
+    navAnalyze: "تنزيل وسائط",
+    navPlaylist: "قائمة التشغيل",
+    navQueue: "التحميلات الجارية",
+    navLibrary: "الملفات المحملة",
+    navSettings: "الإعدادات",
+    diskSpace: "مساحة القرص",
+    calculating: "جاري الحساب...",
+
+    // Analyzer
+    heroTitle: "تنزيل الفيديو والصوتيات",
+    heroSubtitle: "الصق رابط الفيديو من يوتيوب أو تيك توك أو فيسبوك للتحميل بأعلى جودة",
+    inputPlaceholder: "ضع الرابط هنا...",
+    pasteBtn: "لصق",
+    pasteTitle: "لصق من الحافظة",
+    analyzeBtn: "فحص",
+    analyzingBtn: "جاري الفحص...",
+    playlistSuccess: "تم فحص قائمة تشغيل بنجاح",
+    playlistReady: "يوجد <strong>{count}</strong> فيديو جاهز للتنزيل في هذه القائمة.",
+    goToPlaylist: "الذهاب إلى قائمة التشغيل لتحديد الفيديوهات",
+    manualPastePrompt: "الصق الرابط:",
+
+    // Media Matrix & Compression
+    videoOptions: "خيارات الفيديو:",
+    audioOptions: "خيارات الصوت فقط:",
+    downloadNow: "تنزيل الآن",
+    downloadSubtitles: "تنزيل الترجمة مع الفيديو",
+    allLangs: "كل اللغات",
+    alreadyDownloaded: "لقد قمت بتنزيل الفيديو \"{title}\" مسبقاً، هل تريد تنزيله مرة أخرى؟",
+    compressOptions: "خيارات الضغط والأرشفة:",
+    compressHevc: "ضغط احترافي لتوفير المساحة (H.265 / HEVC)",
+    compressHevcHint: "يقلل الحجم 30-50% بنفس الجودة الأصلية دون أي فقدان",
+    compressZip: "حفظ كأرشيف مضغوط (ZIP Archive)",
+    compressZipHint: "يجمع الملف داخل أرشيف ZIP لسهولة النقل",
+    deleteAfterZip: "حذف الأصل بعد الأرشفة لتوفير المساحة",
+    deleteAfterZipHint: "يحذف الفيديو/المجلد الأصلي بعد نجاح الضغط",
+    compressZipPlaylist: "تجميع القائمة في ملف مضغوط (ZIP) تلقائياً بعد اكتمال التحميل",
+    statusCompressing: "جاري الضغط الاحترافي (H.265)...",
+    statusZipping: "جاري إنشاء أرشيف ZIP...",
+    savedSize: "وفّر {saved} MB",
+
+    // Playlist Hub
+    playlistHubTitle: "مركز تحكم قوائم التشغيل",
+    playlistHubSubtitle: "إدارة واستعراض وتحديد العناصر وتنزيلها جماعياً",
+    noPlaylist: "لم تقم بفحص أي قائمة تشغيل بعد",
+    noPlaylistDesc: "توجه إلى تبويب \"تنزيل وسائط\" وضع رابط قائمة تشغيل يوتيوب لتحميل بياناتها وعرض جدول الفيديوهات هنا.",
+    goToAnalyze: "الذهاب لتحليل رابط",
+    playlistTitlePrefix: "مركز تحكم قوائم التشغيل:",
+    totalVideos: "إجمالي الفيديوهات المكتشفة فعلياً: <strong class=\"text-cyan monospace\">{count} فيديو</strong>",
+    searchPlaceholder: "بحث داخل عناصر القائمة...",
+    uniformQuality: "الجودة الموحدة:",
+    q1080: "1080p Full HD (موصى به)",
+    q720: "720p HD",
+    q480: "480p SD",
+    qMp3: "صوت MP3 فقط",
+    rangeFrom: "تحديد نطاق من:",
+    rangeTo: "إلى:",
+    applyRange: "تطبيق النطاق",
+    selectAllTitle: "تحديد/إلغاء تحديد الكل",
+    thIndex: "#",
+    thThumb: "الصورة",
+    thTitle: "عنوان الفيديو",
+    thDuration: "المدة",
+    thStatus: "الحالة",
+    readyToDownload: "جاهز للتنزيل",
+    selectedCount: "محدد: <strong class=\"monospace text-main\">{count} فيديو</strong>",
+    batchDownload: "تنزيل المحددة ({count}) فعلياً",
+    startingDownload: "جاري بدء التنزيل...",
+    playlistAlreadyDownloaded: "يوجد {count} فيديو تم تنزيله مسبقاً ضمن القائمة المحددة، هل تريد إعادة تنزيلها؟ (اختر \"إلغاء\" لتخطي الفيديوهات المحملة مسبقاً)",
+
+    // Queue Manager
+    queueTitle: "التحميلات الجارية",
+    queueSubtitle: "متابعة الملفات التي يتم تنزيلها حالياً على جهازك",
+    clearQueue: "تنظيف القائمة",
+    openFolder: "مجلد التنزيل",
+    noActiveDownloads: "لا توجد تحميلات نشطة حالياً",
+    completedSuccessfully: "اكتمل بنجاح",
+    playFile: "تشغيل الملف",
+    remainingTime: "متبقي:",
+    clearQueueConfirm: "هل أنت متأكد من رغبتك في إزالة التحميلات المكتملة من القائمة؟",
+    cancelDownload: "إلغاء",
+    retryDownload: "إعادة المحاولة",
+    cancelling: "جاري الإلغاء...",
+    cancelled: "تم الإلغاء",
+    downloadError: "خطأ في التنزيل",
+    failedStatus: "فشل - يمكن إعادة المحاولة",
+    queuedStatus: "في الانتظار...",
+    deletedOriginalNote: "تم حذف الأصل بعد الأرشفة",
+
+    // Library
+    libraryTitle: "مكتبة الملفات المحملة",
+    librarySubtitle: "الملفات المحفوظة في مجلد:",
+    filterAll: "الكل ({count})",
+    filterVideo: "فيديو ({count})",
+    filterAudio: "صوتيات ({count})",
+    filterArchive: "أرشيف ({count})",
+    refreshLibrary: "تحديث",
+    emptyLibrary: "مجلد التنزيلات فارغ",
+    emptyLibraryDesc: "لا توجد ملفات مكتملة. عند اكتمال أي تحميل ستظهر هنا.",
+    openFolderExplorer: "فتح المجلد في المستكشف",
+    showInFolder: "تحديد في المجلد",
+    playFileTitle: "تشغيل الملف",
+
+    // Settings (only implemented options are kept)
+    settingsTitle: "إعدادات التطبيق",
+    settingsSubtitle: "تخصيص مسار التنزيل ولغة التطبيق.",
+    saveSettings: "حفظ الإعدادات",
+    settingsSaved: "تم الحفظ بنجاح!",
+    language: "لغة التطبيق (Language):",
+    langAr: "العربية (Arabic)",
+    langEn: "English (الإنجليزية)",
+    downloadPath: "مسار التنزيل الأساسي:",
+    speedLimit: "الحد الأقصى للسرعة (0 = غير محدود):",
+    speedUnit: "MB/s",
+    appUpdate: "تحديث التطبيق",
+    appUpdateDesc: "تحقق من وجود نسخة جديدة من البرنامج نفسه.",
+    currentVersion: "النسخة الحالية:",
+    checkAppUpdates: "التحقق من التحديثات",
+    checkingUpdates: "جاري التحقق...",
+    appUpToDate: "نسختك هي الأحدث.",
+    appUpdateAvailable: "توجد نسخة جديدة:",
+    updateNotConfigured: "لم يتم إعداد خادم التحديثات بعد.",
+    openDownloadPage: "فتح صفحة التحميل",
+    updateEngine: "تحديث المحرك (yt-dlp)",
+    updateEngineDesc: "اعرف نسخة المحرك الحالية وحدثها عند تعطل التحميل من المواقع.",
+    engineVersion: "نسخة المحرك:",
+    checkUpdates: "تحديث المحرك",
+    updating: "جاري التحديث...",
+    updateSuccess: "تم التحديث بنجاح! أعد تشغيل التطبيق.",
+    updateError: "حدث خطأ أثناء التحديث",
+    restartRequired: "أعد التشغيل لتفعيل النسخة الجديدة",
+
+    // Errors & Prompts
+    analyzeError: "تعذر الاتصال بمحرك التنزيل الخلفي. تأكد من تشغيل البرنامج.",
+  },
+  en: {
+    // General
+    appTitle: "BestDownloader - Fast & Smart Compressed Media Downloader",
+    brandName: "BestDownloader",
+
+    // Sidebar
+    navAnalyze: "Analyze",
+    navPlaylist: "Playlist",
+    navQueue: "Queue",
+    navLibrary: "Library",
+    navSettings: "Settings",
+    diskSpace: "Disk Space",
+    calculating: "Calculating...",
+
+    // Analyzer
+    heroTitle: "Download Video & Audio",
+    heroSubtitle: "Paste a video link from YouTube, TikTok, or Facebook to download in highest quality",
+    inputPlaceholder: "Paste link here...",
+    pasteBtn: "Paste",
+    pasteTitle: "Paste from clipboard",
+    analyzeBtn: "Analyze",
+    analyzingBtn: "Analyzing...",
+    playlistSuccess: "Playlist analyzed successfully",
+    playlistReady: "There are <strong>{count}</strong> videos ready to download in this playlist.",
+    goToPlaylist: "Go to Playlist to select videos",
+    manualPastePrompt: "Paste URL:",
+
+    // Media Matrix & Compression
+    videoOptions: "Video Options:",
+    audioOptions: "Audio Only Options:",
+    downloadNow: "Download Now",
+    downloadSubtitles: "Download subtitles with video",
+    allLangs: "All Languages",
+    alreadyDownloaded: "You have already downloaded the video \"{title}\". Do you want to download it again?",
+    compressOptions: "Compression & Archive Options:",
+    compressHevc: "Smart Compression (H.265 / HEVC)",
+    compressHevcHint: "Reduces video size by 30-50% with identical visual quality",
+    compressZip: "Package into ZIP Archive",
+    compressZipHint: "Combines file into a clean single ZIP archive",
+    deleteAfterZip: "Delete originals after archiving",
+    deleteAfterZipHint: "Removes original files once the ZIP succeeds",
+    compressZipPlaylist: "Package playlist into a ZIP archive automatically when finished",
+    statusCompressing: "Compressing (H.265)...",
+    statusZipping: "Creating ZIP archive...",
+    savedSize: "Saved {saved} MB",
+
+    // Playlist Hub
+    playlistHubTitle: "Playlist Hub",
+    playlistHubSubtitle: "Manage, review, select, and batch download items",
+    noPlaylist: "No playlist analyzed yet",
+    noPlaylistDesc: "Go to the \"Analyze\" tab and paste a YouTube playlist link to load its data here.",
+    goToAnalyze: "Go to Analyze",
+    playlistTitlePrefix: "Playlist Hub:",
+    totalVideos: "Total discovered videos: <strong class=\"text-cyan monospace\">{count} videos</strong>",
+    searchPlaceholder: "Search within playlist items...",
+    uniformQuality: "Uniform Quality:",
+    q1080: "1080p Full HD (Recommended)",
+    q720: "720p HD",
+    q480: "480p SD",
+    qMp3: "MP3 Audio Only",
+    rangeFrom: "Select range from:",
+    rangeTo: "To:",
+    applyRange: "Apply Range",
+    selectAllTitle: "Select/Deselect All",
+    thIndex: "#",
+    thThumb: "Thumbnail",
+    thTitle: "Video Title",
+    thDuration: "Duration",
+    thStatus: "Status",
+    readyToDownload: "Ready",
+    selectedCount: "Selected: <strong class=\"monospace text-main\">{count} videos</strong>",
+    batchDownload: "Download Selected ({count})",
+    startingDownload: "Starting download...",
+    playlistAlreadyDownloaded: "{count} videos in your selection were already downloaded. Do you want to download them again? (Choose \"Cancel\" to skip them)",
+
+    // Queue Manager
+    queueTitle: "Active Downloads",
+    queueSubtitle: "Monitor files currently downloading to your device",
+    clearQueue: "Clear Queue",
+    openFolder: "Open Folder",
+    noActiveDownloads: "No active downloads",
+    completedSuccessfully: "Completed",
+    playFile: "Play File",
+    remainingTime: "ETA:",
+    clearQueueConfirm: "Are you sure you want to remove completed downloads from the queue?",
+    cancelDownload: "Cancel",
+    retryDownload: "Retry",
+    cancelling: "Cancelling...",
+    cancelled: "Cancelled",
+    downloadError: "Download Error",
+    failedStatus: "Failed - retry available",
+    queuedStatus: "Queued...",
+    deletedOriginalNote: "Original deleted after archiving",
+
+    // Library
+    libraryTitle: "Library",
+    librarySubtitle: "Files saved in folder:",
+    filterAll: "All ({count})",
+    filterVideo: "Video ({count})",
+    filterAudio: "Audio ({count})",
+    filterArchive: "Archive ({count})",
+    refreshLibrary: "Refresh",
+    emptyLibrary: "Download folder is empty",
+    emptyLibraryDesc: "No completed files found. Once a download completes, it will appear here.",
+    openFolderExplorer: "Open in Explorer",
+    showInFolder: "Show in Folder",
+    playFileTitle: "Play file",
+
+    // Settings (only implemented options are kept)
+    settingsTitle: "Application Settings",
+    settingsSubtitle: "Customize the download folder and app language.",
+    saveSettings: "Save Settings",
+    settingsSaved: "Saved Successfully!",
+    language: "App Language:",
+    langAr: "العربية (Arabic)",
+    langEn: "English (الإنجليزية)",
+    downloadPath: "Download Path:",
+    speedLimit: "Max speed (0 = unlimited):",
+    speedUnit: "MB/s",
+    appUpdate: "Application Updates",
+    appUpdateDesc: "Check for a newer release of the app itself.",
+    currentVersion: "Current version:",
+    checkAppUpdates: "Check for Updates",
+    checkingUpdates: "Checking...",
+    appUpToDate: "You are on the latest version.",
+    appUpdateAvailable: "New version available:",
+    updateNotConfigured: "Update server is not configured yet.",
+    openDownloadPage: "Open Download Page",
+    updateEngine: "Update Engine (yt-dlp)",
+    updateEngineDesc: "See the current engine version and update it when downloads break.",
+    engineVersion: "Engine version:",
+    checkUpdates: "Update Engine",
+    updating: "Updating...",
+    updateSuccess: "Updated! Restart the app.",
+    updateError: "Update failed",
+    restartRequired: "Restart to apply the new version",
+
+    // Errors & Prompts
+    analyzeError: "Cannot connect to the download engine. Make sure the backend is running.",
+  }
+};
+
+window.t = function(key, params = {}) {
+  const lang = localStorage.getItem('bestdownloader_lang') || 'ar';
+  
+  let text = (translations[lang] && translations[lang][key]) || translations['ar'][key] || key;
+  
+  // Replace params e.g. {count} - escape values to prevent XSS (translations themselves are trusted)
+  for (const [k, v] of Object.entries(params)) {
+    const safe = (window.escapeHtml ? window.escapeHtml(v) : String(v));
+    text = text.replace(`{${k}}`, safe);
+  }
+  
+  return text;
+};
+
+window.currentLang = function() {
+  return localStorage.getItem('bestdownloader_lang') || 'ar';
+};

@@ -1,0 +1,28 @@
+# BestDownloader - build artifacts & local files (regenerable, do not commit)
+build/
+dist/
+__pycache__/
+*.pyc
+*.pyo
+*.log
+logs/
+*.spec~
+
+# Local user data (downloaded media, queue/trackers, ffmpeg cache)
+Downloads/
+*.mp4
+*.mkv
+*.webm
+*.mp3
+*.m4a
+*.zip
+.bestdownloader_queue.json
+.bestdownloader_playlists.json
+.bestdownloader_ffmpeg.json
+
+# OS / editors
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp

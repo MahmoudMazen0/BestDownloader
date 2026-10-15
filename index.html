@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BestDownloader - أداة تنزيل الوسائط السريعة والمضغوطة</title>
+  <!-- Google Fonts (non-blocking; offline falls back to system fonts via CSS variables) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Cairo:wght@400;600;700;800&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"></noscript>
+  <!-- Lucide Icons v1.53.0 vendored locally (offline-first); CDN only as fallback for old builds -->
+  <script src="js/lucide.min.js"></script>
+  <script>
+    (function () {
+      if (window.lucide && window.lucide.createIcons) return;
+      var s = document.createElement('script');
+      s.src = 'https://unpkg.com/lucide@latest';
+      s.onload = function () { try { window.lucide.createIcons(); } catch (e) {} };
+      s.onerror = function () { window.lucide = { createIcons: function () {} }; };
+      document.head.appendChild(s);
+      window.lucide = window.lucide || { createIcons: function () {} };
+    })();
+  </script>
+  
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+</head>
+<body class="dark-theme">
+
+  <div class="app-layout">
+    
+    <!-- Clean Minimalist Sidebar -->
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-brand">
+          <div class="brand-icon-wrapper">
+            <i data-lucide="arrow-down-to-line" class="brand-icon"></i>
+          </div>
+          <div class="brand-text">
+            <h2 data-i18n="brandName">BestDownloader</h2>
+          </div>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="sidebar-nav">
+          <button class="nav-item active" data-tab="analyze">
+            <i data-lucide="download" class="nav-icon"></i>
+            <span data-i18n="navAnalyze">تنزيل وسائط</span>
+          </button>
+          
+          <button class="nav-item" data-tab="playlist" id="sidebar-playlist-btn">
+            <i data-lucide="list-video" class="nav-icon"></i>
+            <span data-i18n="navPlaylist">قائمة التشغيل</span>
+          </button>
+
+          <button class="nav-item" data-tab="queue">
+            <i data-lucide="list-checks" class="nav-icon"></i>
+            <span data-i18n="navQueue">التحميلات الجارية</span>
+            <span class="nav-badge" id="sidebar-queue-badge" style="display: none;">0</span>
+          </button>
+
+          <button class="nav-item" data-tab="library">
+            <i data-lucide="folder-check" class="nav-icon"></i>
+            <span data-i18n="navLibrary">الملفات المحملة</span>
+          </button>
+
+          <button class="nav-item" data-tab="settings">
+            <i data-lucide="settings" class="nav-icon"></i>
+            <span data-i18n="navSettings">الإعدادات</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Minimal Bottom System Card -->
+      <div class="sidebar-status-card">
+        <div class="status-header">
+          <span class="status-title"><i data-lucide="hard-drive" class="disk-icon"></i> <span data-i18n="diskSpace">مساحة القرص</span></span>
+          <span class="speed-number monospace" id="disk-space-text" data-i18n="calculating">...</span>
+        </div>
+        <div class="disk-progress-bar">
+          <div class="disk-fill" id="disk-fill-bar" style="width: 0%;"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Clean Canvas -->
+    <main class="workspace">
+      <!-- Dynamic Tab Views Container -->
+      <div id="tab-content" class="tab-content-area">
+        <!-- Content injected dynamically by app.js -->
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/utils.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/components/sidebar.js"></script>
+  <script src="js/components/analyzer.js"></script>
+  <script src="js/components/mediaMatrix.js"></script>
+  <script src="js/components/playlistHub.js"></script>
+  <script src="js/components/queueManager.js"></script>
+  <script src="js/components/library.js"></script>
+  <script src="js/components/settings.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>
