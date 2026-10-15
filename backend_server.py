@@ -71,7 +71,10 @@ engine = RealDownloaderEngine()
 APP_VERSION = "2.6.0"
 # Static JSON hosted by you, e.g. {"version": "2.7.0", "url": "https://...", "notes": "..."}.
 # Empty = update check disabled (settings shows current version only).
-UPDATE_CHECK_URL = os.environ.get('BESTDOWNLOADER_UPDATE_URL', '')
+UPDATE_CHECK_URL = os.environ.get(
+    'BESTDOWNLOADER_UPDATE_URL',
+    'https://raw.githubusercontent.com/MahmoudMazen0/BestDownloader/main/version.json',
+)
 
 # Local auth token (defense-in-depth beyond Host/Origin checks).
 # main.py generates a per-process token and injects it into index.html;
