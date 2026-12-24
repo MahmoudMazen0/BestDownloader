@@ -54,10 +54,31 @@ def is_webview2_installed():
     return False
 
 
+def webview2_recovery_html():
+    """Arabic recovery page (never a blank window): explains + one-click download."""
+    return (
+        "<!DOCTYPE html><html lang='ar' dir='rtl'><head><meta charset='utf-8'>"
+        "<title>BestDownloader - مطلوب WebView2</title>"
+        "<style>body{margin:0;height:100vh;background:#0A0A0F;color:#F4F4F5;"
+        "font-family:'Cairo','Segoe UI',sans-serif;display:flex;align-items:center;justify-content:center}"
+        ".box{max-width:520px;text-align:center;padding:24px}"
+        "h1{font-size:22px}a.btn{display:inline-block;margin-top:18px;background:linear-gradient(135deg,#22D3EE,#8B5CF6);"
+        "color:#fff;text-decoration:none;font-weight:700;padding:12px 26px;border-radius:999px}"
+        "p{color:#A1A1AA;line-height:1.8}</style></head><body><div class='box'>"
+        "<h1>يلزم تثبيت Microsoft Edge WebView2</h1>"
+        "<p>واجهة التطبيق تحتاج مكون WebView2 لعرض الصفحات، وهو غير موجود على هذا الجهاز حالياً. "
+        "حمّله من الزر التالي ثم أعد تشغيل التطبيق:</p>"
+        f"<a class='btn' href='{WEBVIEW2_DOWNLOAD_URL}' target='_blank'>تحميل WebView2 الرسمي</a>"
+        "<p style='font-size:12px'>التحميل مجاني ومن موقع مايكروسوفت الرسمي.</p>"
+        "</div></body></html>"
+    )
+
+
 def ensure_webview2():
-    """Block startup with a clear Arabic dialog when WebView2 is missing."""
+    """True if usable. When missing: Arabic dialog + recovery page file opened
+    in the default browser, then False (caller must not open a blank window)."""
     if is_webview2_installed():
-        return
+        return True
     try:
         MB_YESNO = 0x04
         MB_ICONWARNING = 0x30
@@ -65,16 +86,24 @@ def ensure_webview2():
         msg = (
             "تعذر العثور على Microsoft Edge WebView2 Runtime وهو ضروري لعرض واجهة البرنامج.\n\n"
             "هل تريد فتح صفحة التحميل الرسمية الآن؟\n"
-            "(اختر (لا) للمتابعة على أي حال - قد تظهر نافذة فارغة)"
+            "(اختر (لا) وسيتم فتح صفحة تعليمات في المتصفح بدل نافذة فارغة)"
         )
         res = ctypes.windll.user32.MessageBoxW(None, msg, "BestDownloader", MB_YESNO | MB_ICONWARNING)
         if res == IDYES:
             os.startfile(WEBVIEW2_DOWNLOAD_URL)
-            sys.exit(0)
-    except SystemExit:
-        raise
+            return False
     except Exception:
         pass
+    try:
+        import tempfile as _tf
+        p = os.path.join(_tf.gettempdir(), 'BestDownloader-WebView2.html')
+        with open(p, 'w', encoding='utf-8') as f:
+            f.write(webview2_recovery_html())
+        os.startfile(p)
+    except Exception:
+        pass
+    return False
+
 
 def ensure_single_instance():
     # Mutex is Windows-only; on other OSes skip (dev scenario) instead of crashing
@@ -135,43 +164,69 @@ def create_image():
 
 _app_mutex = None
 
+
+def load_splash_html():
+    try:
+        path = os.path.join(get_base_dir(), 'ui', 'splash.html')
+        with open(path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except Exception:
+        return '<html><body style="background:#0A0A0F;color:#F4F4F5;font-family:sans-serif;text-align:center;padding-top:40vh"><h2>BestDownloader</h2><p>جاري التحميل…</p></body></html>'
+
+
+def create_splash_window():
+    """First-paint window shown instantly while the backend starts (never blank)."""
+    return webview.create_window(
+        title='BestDownloader - تنزيل الوسائط السريعة والمضغوطة',
+        html=load_splash_html(),
+        width=1020,
+        height=680,
+        min_size=(700, 500),
+        background_color='#0A0F1D',
+        resizable=True,
+    )
+
 def main():
     global _app_mutex
     _app_mutex = ensure_single_instance()
-    ensure_webview2()
+    if not ensure_webview2():
+        return
 
     preferred_port = get_free_port()
+
+    # Splash first: window paints immediately because the GUI loop below
+    # starts right away; a loader thread swaps in the real UI when ready.
+    window = create_splash_window()
 
     # Per-process API token (backend enforces it on /api/* when set).
     import secrets as _secrets
     app_token = _secrets.token_urlsafe(32)
 
-    # Start Bottle backend with retry; learn the real bound port (fixes race
-    # where get_free_port() result is stolen between check and bind).
     holder = {}
     ready = threading.Event()
     t = threading.Thread(
         target=start_server, args=(preferred_port, holder, ready, app_token), daemon=True
     )
     t.start()
-    if not ready.wait(timeout=8):
-        print(f"Backend did not start on port {preferred_port}", file=sys.stderr)
-        sys.exit(1)
-    if 'error' in holder:
-        print(f"Backend bind failed: {holder['error']}", file=sys.stderr)
-        sys.exit(1)
-    PORT = holder.get('port', preferred_port)
 
-    # Launch Native PyWebView Window
-    window = webview.create_window(
-        title='BestDownloader - تنزيل الوسائط السريعة والمضغوطة',
-        url=f'http://127.0.0.1:{PORT}',
-        width=1020,
-        height=680,
-        min_size=(700, 500),
-        background_color='#0A0F1D',
-        resizable=True
-    )
+    def _loader():
+        if not ready.wait(timeout=10) or 'error' in holder:
+            err = holder.get('error', 'انتهت مهلة بدء التشغيل')
+            try:
+                window.load_html(
+                    "<body style='background:#0A0A0F;color:#F4F4F5;font-family:sans-serif;text-align:center;padding-top:35vh'>"
+                    f"<h2>تعذر بدء التطبيق</h2><p>{err}</p>"
+                    "<p>أغلق التطبيق وحاول مجدداً، أو تحقق من عدم وجود نسخة أخرى شغالة.</p></body>"
+                )
+            except Exception:
+                pass
+            return
+        try:
+            window.load_url(f"http://127.0.0.1:{holder.get('port', preferred_port)}")
+        except Exception:
+            pass
+
+    threading.Thread(target=_loader, daemon=True).start()
 
     _hide_hint_shown = {"done": False}
 
@@ -214,12 +269,24 @@ def main():
     tray_thread = threading.Thread(target=tray_icon.run, daemon=True)
     tray_thread.start()
 
-    # Force Chromium/Edge backend (supports CSS variables, modern JS)
-    # Fallback to any available backend if edgechromium fails
+    # Force Chromium/Edge backend (supports CSS variables, modern JS).
+    # If no GUI backend can start, open the recovery page in the browser
+    # instead of dying silently with a blank/missing window.
     try:
         webview.start(debug=False, gui='edgechromium')
     except Exception:
-        webview.start(debug=False)
+        try:
+            webview.start(debug=False)
+        except Exception as e:
+            print(f"GUI start failed: {e}", file=sys.stderr)
+            try:
+                import tempfile as _tf
+                p = os.path.join(_tf.gettempdir(), 'BestDownloader-WebView2.html')
+                with open(p, 'w', encoding='utf-8') as f:
+                    f.write(webview2_recovery_html())
+                os.startfile(p)
+            except Exception:
+                pass
 
 if __name__ == '__main__':
     main()

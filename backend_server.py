@@ -68,7 +68,7 @@ def get_base_dir():
 BASE_DIR = get_base_dir()
 engine = RealDownloaderEngine()
 
-APP_VERSION = "2.6.0"
+APP_VERSION = "3.0.0"
 # Static JSON hosted by you, e.g. {"version": "2.7.0", "url": "https://...", "notes": "..."}.
 # Empty = update check disabled (settings shows current version only).
 UPDATE_CHECK_URL = os.environ.get(
@@ -135,10 +135,23 @@ def options_handler(path):
 
 # ----------------- Static Frontend Routes -----------------
 
+@app.route('/splash')
+def serve_splash():
+    return static_file('splash.html', root=os.path.join(BASE_DIR, 'ui'))
+
+
+@app.route('/ui/<filename:path>')
+def serve_ui(filename):
+    return static_file(filename, root=os.path.join(BASE_DIR, 'ui'))
+
+
 @app.route('/')
 def serve_index():
+    # v3 UI (ui/index.html) when present; fall back to legacy index.html.
+    ui_index = os.path.join(BASE_DIR, 'ui', 'index.html')
+    index_path = ui_index if os.path.exists(ui_index) else os.path.join(BASE_DIR, 'index.html')
     try:
-        with open(os.path.join(BASE_DIR, 'index.html'), 'r', encoding='utf-8') as f:
+        with open(index_path, 'r', encoding='utf-8') as f:
             html = f.read()
     except Exception:
         return static_file('index.html', root=BASE_DIR)
@@ -162,6 +175,17 @@ def serve_css(filename):
 @app.route('/js/<filename:path>')
 def serve_js(filename):
     return static_file(filename, root=os.path.join(BASE_DIR, 'js'))
+
+@app.route('/thumbs/<filename:path>')
+def serve_thumbs(filename):
+    base_name = os.path.basename(filename.replace('\\', '/'))
+    if not base_name.lower().endswith('.jpg'):
+        abort(403, 'Forbidden')
+    returns_dir = os.path.join(getattr(engine, 'data_dir', engine.download_dir), 'thumbs')
+    if not _is_within_directory(returns_dir, os.path.abspath(os.path.join(returns_dir, base_name))):
+        abort(403, 'Forbidden')
+    return static_file(base_name, root=returns_dir)
+
 
 @app.route('/downloads/<filename:path>')
 def serve_downloaded_media(filename):
@@ -220,7 +244,7 @@ def api_download():
     if task_data.get('title') and len(str(task_data['title'])) > 300:
         task_data['title'] = str(task_data['title'])[:300]
     task_record = engine.start_download(task_data)
-    return {"status": "started", "task": task_record}
+    return {"status": "started", "task": {k: v for k, v in task_record.items() if k not in ('thumbnail', '_spec')}}
 
 @app.route('/api/queue', method='GET')
 def api_queue():
@@ -292,6 +316,8 @@ def api_settings_get():
         "status": "ok",
         "downloadFolder": engine.download_dir,
         "maxSpeedMBs": getattr(engine, 'max_speed_mbps', 0),
+        "dataDir": getattr(engine, 'data_dir', ''),
+        "portable": bool(getattr(engine, 'portable_mode', False)),
     }
 
 
@@ -389,7 +415,18 @@ def _run_ytdlp_update():
     try:
         old = _ytdlp_version()
         if getattr(sys, 'frozen', False):
-            _engine_update["last"] = {"status": "error", "error": "التحديث غير مدعوم في النسخة المحمولة (.exe) - حدث التطبيق نفسه"}
+            # Frozen exe cannot pip-upgrade: cache the latest standalone engine
+            # for the next packaging; bundled module stays active this run.
+            try:
+                from downloader_engine import refresh_ytdlp_cache
+                cached = refresh_ytdlp_cache(getattr(engine, 'data_dir', None))
+                _engine_update["last"] = {
+                    "status": "ok", "old": old, "new": "cached",
+                    "restart_required": False,
+                    "log": f"Standalone yt-dlp cached at {cached}; bundled engine remains active until next app release.",
+                }
+            except Exception as e:
+                _engine_update["last"] = {"status": "error", "error": f"تعذر تنزيل أحدث محرك: {str(e)[:300]}"}
             return
         import subprocess as _sp
         proc = _sp.run(

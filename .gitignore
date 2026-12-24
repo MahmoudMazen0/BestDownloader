@@ -19,6 +19,8 @@ Downloads/
 .bestdownloader_queue.json
 .bestdownloader_playlists.json
 .bestdownloader_ffmpeg.json
+BestDownloader-data/
+settings.json
 
 # OS / editors
 Thumbs.db

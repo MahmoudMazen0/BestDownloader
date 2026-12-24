@@ -1,0 +1,27 @@
+/* BestDownloader v3 — Dark Pro tokens (Operate mode) */
+:root {
+  --bg: #0A0A0F;
+  --panel: #101018;
+  --raised: #16161F;
+  --border: rgba(255, 255, 255, 0.08);
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #71717A;
+  --accent-1: #22D3EE;
+  --accent-2: #8B5CF6;
+  --accent-gradient: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  --success: #34D399;
+  --warning: #FBBF24;
+  --danger: #F87171;
+  --info: #38BDF8;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --font-ui: 'Cairo', 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+  --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
