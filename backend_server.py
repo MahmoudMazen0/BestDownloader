@@ -68,7 +68,7 @@ def get_base_dir():
 BASE_DIR = get_base_dir()
 engine = RealDownloaderEngine()
 
-APP_VERSION = "2.6.0"
+APP_VERSION = "3.0.0"
 # Static JSON hosted by you, e.g. {"version": "2.7.0", "url": "https://...", "notes": "..."}.
 # Empty = update check disabled (settings shows current version only).
 UPDATE_CHECK_URL = os.environ.get(
@@ -244,7 +244,7 @@ def api_download():
     if task_data.get('title') and len(str(task_data['title'])) > 300:
         task_data['title'] = str(task_data['title'])[:300]
     task_record = engine.start_download(task_data)
-    return {"status": "started", "task": task_record}
+    return {"status": "started", "task": {k: v for k, v in task_record.items() if k not in ('thumbnail', '_spec')}}
 
 @app.route('/api/queue', method='GET')
 def api_queue():

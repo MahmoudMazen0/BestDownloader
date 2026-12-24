@@ -159,8 +159,11 @@ class RealDownloaderEngine:
             self.data_dir, self.portable_mode = resolve_data_dir()
         except Exception:
             self.data_dir, self.portable_mode = self.default_download_dir(), False
+        self.settings_file = os.path.join(self.data_dir, 'settings.json')
+        saved = self._load_settings()
         if not download_dir:
-            self.download_dir = self.default_download_dir()
+            saved_dir = saved.get('downloadFolder')
+            self.download_dir = saved_dir if saved_dir else self.default_download_dir()
         else:
             self.download_dir = download_dir
 
@@ -192,7 +195,7 @@ class RealDownloaderEngine:
                 pass
         self.hevc_supported = False
         self.hevc_checking = bool(self.ffmpeg_available)
-        self.ffmpeg_cache_file = os.path.join(self.download_dir, '.bestdownloader_ffmpeg.json')
+        self.ffmpeg_cache_file = os.path.join(self.data_dir, '.bestdownloader_ffmpeg.json')
         try:
             if self.ffmpeg_available and self._load_ffmpeg_cache():
                 self.hevc_checking = False
@@ -210,11 +213,15 @@ class RealDownloaderEngine:
         # Limit parallel yt-dlp downloads: batch playlists no longer thrash CPU/disk
         self.max_concurrent_downloads = 3
         self.download_slots = threading.Semaphore(3)
-        # Optional global speed cap in MB/s (0 = unlimited); applied as yt-dlp ratelimit
-        self.max_speed_mbps = 0.0
-        
-        self.queue_file = os.path.join(self.download_dir, '.bestdownloader_queue.json')
-        self.playlist_trackers_file = os.path.join(self.download_dir, '.bestdownloader_playlists.json')
+        # Optional global speed cap in MB/s (0 = unlimited); applied as yt-dlp ratelimit.
+        # Persisted value (if any) wins over the unlimited default.
+        try:
+            self.max_speed_mbps = float(saved.get('maxSpeedMBs') or 0)
+        except Exception:
+            self.max_speed_mbps = 0.0
+
+        self.queue_file = os.path.join(self.data_dir, '.bestdownloader_queue.json')
+        self.playlist_trackers_file = os.path.join(self.data_dir, '.bestdownloader_playlists.json')
         self._load_queue()
         try:
             self._load_playlist_trackers()
@@ -400,13 +407,14 @@ class RealDownloaderEngine:
             return 0
 
     def _has_space_for_zip(self, source_path):
-        # ZIP of mp4 barely compresses: need ~source size free + 10MB margin
+        # ZIP of mp4 barely compresses: need ~source size free + 10MB margin.
+        # Fail closed: unknown free space must not risk a doomed archive.
         try:
             need = int(self._path_size(source_path) * 1.05) + 10 * 1024 * 1024
             base = os.path.dirname(os.path.abspath(source_path)) if os.path.isfile(source_path) else os.path.abspath(source_path)
             return self._free_bytes(base) >= need
         except Exception:
-            return True
+            return False
 
     @staticmethod
     def _zip_playlist_folder(folder_to_zip):
@@ -417,7 +425,12 @@ class RealDownloaderEngine:
             clean_folder = folder_to_zip.rstrip('/\\')
             zip_dest = f"{clean_folder}.zip"
             if os.path.exists(zip_dest):
-                return zip_dest
+                try:
+                    with zipfile.ZipFile(zip_dest, 'r') as zf:
+                        if zf.testzip() is None and zf.namelist():
+                            return zip_dest
+                except Exception:
+                    pass  # corrupt/partial: rebuild atomically below
             # Only zip if folder has real media files
             has_media = False
             for _, _, files in os.walk(folder_to_zip):
@@ -429,14 +442,27 @@ class RealDownloaderEngine:
                     break
             if not has_media:
                 return None
-            with zipfile.ZipFile(zip_dest, 'w', zipfile.ZIP_DEFLATED) as zf:
-                for root_dir, _, files in os.walk(folder_to_zip):
-                    for file in files:
-                        if file.startswith('.') or file.endswith('_hevc_temp.mp4'):
-                            continue
-                        full_path = os.path.join(root_dir, file)
-                        arcname = os.path.relpath(full_path, os.path.dirname(folder_to_zip))
-                        zf.write(full_path, arcname)
+            tmp_dest = f"{zip_dest}.tmp{os.getpid()}"
+            try:
+                with zipfile.ZipFile(tmp_dest, 'w', zipfile.ZIP_DEFLATED) as zf:
+                    for root_dir, _, files in os.walk(folder_to_zip):
+                        for file in files:
+                            if file.startswith('.') or file.endswith('_hevc_temp.mp4'):
+                                continue
+                            full_path = os.path.join(root_dir, file)
+                            arcname = os.path.relpath(full_path, os.path.dirname(folder_to_zip))
+                            zf.write(full_path, arcname)
+                with zipfile.ZipFile(tmp_dest, 'r') as zf:
+                    if zf.testzip() is not None or not zf.namelist():
+                        raise OSError('zip validation failed')
+                os.replace(tmp_dest, zip_dest)
+            except Exception:
+                try:
+                    if os.path.exists(tmp_dest):
+                        os.remove(tmp_dest)
+                except Exception:
+                    pass
+                raise
             return zip_dest if os.path.exists(zip_dest) else None
         except Exception as e:
             logger.warning(f"Playlist zip error: {e}")
@@ -476,21 +502,31 @@ class RealDownloaderEngine:
                 logger.warning(f"Playlist rebuild error: {e}")
         self._save_playlist_trackers()
 
+    def _load_settings(self):
+        try:
+            if os.path.exists(self.settings_file):
+                with open(self.settings_file, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    return data if isinstance(data, dict) else {}
+        except Exception as e:
+            logger.warning(f"Error loading settings: {e}")
+        return {}
+
+    def _save_settings(self):
+        try:
+            os.makedirs(self.data_dir, exist_ok=True)
+            with open(self.settings_file, 'w', encoding='utf-8') as f:
+                json.dump({
+                    'downloadFolder': self.download_dir,
+                    'maxSpeedMBs': getattr(self, 'max_speed_mbps', 0),
+                }, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            logger.warning(f"Error saving settings: {e}")
+
     def set_download_dir(self, abs_new):
-        """Centrally update download dir + dependent file paths."""
+        """Update the download folder only; state files stay in data_dir."""
         self.download_dir = abs_new
-        self.queue_file = os.path.join(abs_new, '.bestdownloader_queue.json')
-        self.playlist_trackers_file = os.path.join(abs_new, '.bestdownloader_playlists.json')
-        self.ffmpeg_cache_file = os.path.join(abs_new, '.bestdownloader_ffmpeg.json')
-        try:
-            self._load_playlist_trackers()
-        except Exception:
-            pass
-        try:
-            # Reuse known probe result in the new folder; refresh cache file
-            self._save_ffmpeg_cache()
-        except Exception:
-            pass
+        self._save_settings()
 
     def set_speed_limit(self, mbps):
         """Set global download speed cap in MB/s (0 = unlimited)."""
@@ -501,6 +537,7 @@ class RealDownloaderEngine:
         if v < 0 or v > 1000:
             raise ValueError('speed out of range')
         self.max_speed_mbps = v
+        self._save_settings()
         return v
 
     def get_disk_info(self, path=None):
@@ -944,6 +981,10 @@ class RealDownloaderEngine:
                             with self.lock:
                                 task_record['hevc_skipped'] = 'libx265 غير مدعوم في نسخة ffmpeg'
                             self._save_queue()
+                        elif not self._has_space_for_zip(final_filename):
+                            with self.lock:
+                                task_record['hevc_skipped'] = 'مساحة القرص غير كافية للضغط'
+                            self._save_queue()
                         else:
                             with self.lock:
                                 task_record['status'] = 'compressing'
@@ -1100,8 +1141,9 @@ class RealDownloaderEngine:
                                     except Exception:
                                         pass
                                     logger.warning(f"HEVC failed rc={proc.returncode}: {err_tail}")
+                                    _enospc = 'no space' in (err_tail or '').lower()
                                     with self.lock:
-                                        task_record['hevc_skipped'] = 'فشل ترميز libx265'
+                                        task_record['hevc_skipped'] = 'مساحة القرص ممتلئة - تعذر الضغط' if _enospc else 'فشل ترميز libx265'
                             finally:
                                 # Guarantee no temp litter on any path
                                 try:

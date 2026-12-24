@@ -5,13 +5,26 @@
   var libFilter = 'all';
 
   function $(id) { return document.getElementById(id); }
-  function esc(v) { return window.escapeHtml ? window.escapeHtml(v) : String(v == null ? '' : v); }
+  function esc(v) {
+    if (window.escapeHtml) return window.escapeHtml(v);
+    // Local fallback identical to utils.js (never raw String into innerHTML)
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
   function escAttr(v) { return window.escapeAttr ? window.escapeAttr(v) : esc(v); }
   function icons() { if (window.lucide) window.lucide.createIcons(); }
   function setLang(lang) {
     try { localStorage.setItem('bestdownloader_lang', lang); } catch (e) {}
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }
+
+  function applyI18n() {
+    if (!window.t) return;
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      el.textContent = window.t(el.getAttribute('data-i18n'));
+    });
   }
 
   function showError(msg) {
@@ -78,11 +91,28 @@
       } else { note.hidden = true; }
       $('result-card').hidden = false;
       var fw = $('formats-wrap');
-      if (!isPl) { renderFormats(data); fw.hidden = false; }
-      else { renderFormats(playlistAsSingle(data)); fw.hidden = false; }
+      if (!isPl) { renderFormats(data); fw.hidden = false; $('playlist-list').hidden = true; }
+      else {
+        renderFormats(playlistAsSingle(data)); fw.hidden = false;
+        renderPlaylistItems(data.items || [], '');
+        $('playlist-list').hidden = false;
+      }
     } catch (e) {
       showError(window.t ? window.t('analyzeError') : 'تعذر الاتصال بمحرك التنزيل الخلفي.');
     } finally { setLoading(false); icons(); }
+  }
+
+  function renderPlaylistItems(items, query) {
+    var box = $('playlist-items');
+    var q = (query || '').trim().toLowerCase();
+    box.innerHTML = items.filter(function (it) {
+      return !q || String(it.title || '').toLowerCase().indexOf(q) >= 0;
+    }).map(function (it) {
+      return '<label style="display:flex;gap:8px;align-items:center;font-size:13px">' +
+        '<input type="checkbox" class="pl-check" data-index="' + escAttr(it.index) + '" checked> ' +
+        '<span>' + esc(it.index) + '. ' + esc(it.title) + '</span>' +
+        '<span class="muted mono">' + esc(it.duration || '') + '</span></label>';
+    }).join('') || '<p class="muted">لا توجد نتائج مطابقة</p>';
   }
 
   function playlistAsSingle(pl) {
@@ -108,15 +138,24 @@
       compress_hevc: $('tg-hevc').checked, compress_zip: $('tg-zip').checked,
       delete_after_zip: $('tg-delete').checked
     };
+    var btn = $('download-btn');
+    if (btn.disabled) return;
+    btn.disabled = true;
     try {
       if (isPl) {
-        var items = analyzed.items || [];
+        var allItems = analyzed.items || [];
+        var checked = {};
+        document.querySelectorAll('.pl-check').forEach(function (cb) {
+          if (cb.checked) checked[cb.getAttribute('data-index')] = true;
+        });
+        var items = allItems.filter(function (it) { return checked[String(it.index)]; });
+        if (!items.length) { showError('اختر عنصراً واحداً على الأقل من القائمة'); return; }
         for (var i = 0; i < items.length; i++) {
           var it = items[i];
           await fetch('/api/download', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(Object.assign({}, base, {
-              id: newTaskId(), title: (i + 1) + ' - ' + it.title, url: it.url,
+              id: newTaskId(), title: it.index + ' - ' + it.title, url: it.url,
               thumbnail: it.thumbnail || '',
               playlist_title: analyzed.title, playlist_url: analyzed.url,
               playlist_index: it.index, playlist_total: items.length
@@ -132,6 +171,7 @@
       await refreshQueue();
       switchView('queue');
     } catch (e) { showError(String(e && e.message || e)); }
+    finally { btn.disabled = false; }
   }
 
   function fmtETA(s) {
@@ -162,11 +202,7 @@
       (btns ? '<div class="row-gap">' + btns + '</div>' : '') + '</div>';
   }
 
-  async function refreshQueue() {
-    try {
-      var res = await fetch('/api/queue');
-      var data = await res.json();
-      var q = data.queue || [];
+  function renderQueue(q) {
       var html = q.length ? q.map(queueItemHtml).join('') : '<p class="muted">لا توجد تحميلات نشطة حالياً</p>';
       $('queue-list').innerHTML = html;
       $('queue-list-full').innerHTML = html;
@@ -186,6 +222,42 @@
           refreshQueue();
         });
       });
+  }
+
+  var evtSource = null;
+  function connectSSE() {
+    if (evtSource) return;
+    var url = '/api/stream';
+    try {
+      var tok = window.getAppToken ? window.getAppToken() : '';
+      if (tok) url += '?token=' + encodeURIComponent(tok);
+    } catch (e) {}
+    try {
+      evtSource = new EventSource(url);
+      evtSource.onmessage = function (e) {
+        try {
+          var d = JSON.parse(e.data);
+          if (d && d.queue) renderQueue(d.queue);
+          if (d && d.disk && d.disk.total_gb > 0) {
+            $('disk-text').textContent = d.disk.free_gb + ' / ' + d.disk.total_gb + ' GB';
+            var used = Math.round((d.disk.total_gb - d.disk.free_gb) / d.disk.total_gb * 100);
+            $('disk-fill').style.width = Math.min(100, Math.max(0, used)) + '%';
+          }
+        } catch (err) {}
+      };
+      evtSource.onerror = function () {
+        try { evtSource.close(); } catch (e) {}
+        evtSource = null;
+        setTimeout(connectSSE, 3000);
+      };
+    } catch (e) {}
+  }
+
+  async function refreshQueue() {
+    try {
+      var res = await fetch('/api/queue');
+      var data = await res.json();
+      renderQueue(data.queue || []);
     } catch (e) {}
   }
 
@@ -199,8 +271,16 @@
       $('library-grid').innerHTML = items.length ? items.map(function (x) {
         var thumb = x.thumb ? '<img src="/thumbs/' + escAttr(x.thumb.split(/[\\/]/).pop()) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
         return '<div class="lib-card"><div class="lib-thumb">' + thumb + '<i data-lucide="' + (x.type === 'audio' ? 'music' : x.type === 'archive' ? 'archive' : 'video') + '"></i></div>' +
-          '<div class="lib-title">' + esc(x.title) + '</div><div class="muted mono">' + esc(x.size) + ' • ' + esc(x.date) + ' • ' + esc(x.quality) + '</div></div>';
+          '<div class="lib-title">' + esc(x.title) + '</div><div class="muted mono">' + esc(x.size) + ' • ' + esc(x.date) + ' • ' + esc(x.quality) + '</div>' +
+          '<div class="row-gap"><button class="btn-ghost lib-open" data-path="' + escAttr(x.path) + '">فتح</button></div></div>';
       }).join('') : '<p class="muted">لا توجد ملفات بعد — حمّل أول فيديو وسيظهر هنا.</p>';
+      document.querySelectorAll('.lib-open').forEach(function (b) {
+        b.addEventListener('click', async function () {
+          try {
+            await fetch('/api/open-file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: b.getAttribute('data-path') }) });
+          } catch (e) {}
+        });
+      });
       icons();
     } catch (e) {}
   }
@@ -253,6 +333,10 @@
       } catch (e) { input.focus(); }
     });
     $('download-btn').addEventListener('click', startDownload);
+    var plSearch = $('playlist-search');
+    if (plSearch) plSearch.addEventListener('input', function () {
+      if (analyzed && analyzed.type === 'playlist') renderPlaylistItems(analyzed.items || [], plSearch.value);
+    });
 
     document.querySelectorAll('#main-nav .nav-btn').forEach(function (b) {
       b.addEventListener('click', function () { switchView(b.getAttribute('data-view')); });
@@ -279,6 +363,7 @@
         var sr = await fetch('/api/settings'); var sd = await sr.json();
         $('set-folder').value = sd.downloadFolder || '';
         $('set-speed').value = sd.maxSpeedMBs || 0;
+        $('data-path-info').textContent = (sd.portable ? 'وضع محمول — البيانات: ' : 'بيانات التطبيق: ') + (sd.dataDir || '');
       } catch (e) {}
       try {
         var er = await fetch('/api/engine/version'); var ed = await er.json();
@@ -314,7 +399,7 @@
         else if (d.check_error) st.textContent = 'تعذر التحقق: ' + d.check_error;
         else if (d.update_available) {
           st.textContent = 'توجد نسخة جديدة ' + d.latest;
-          if (d.download_url) {
+          if (d.download_url && /^https:\/\//i.test(d.download_url)) {
             var a = document.createElement('a');
             a.href = d.download_url; a.target = '_blank'; a.textContent = ' — فتح صفحة التحميل';
             st.appendChild(a);
@@ -330,12 +415,11 @@
         });
         var d = await r.json();
         if (d.error) alert(d.error);
-        else { setLang($('set-lang').value); refreshSystem(); }
+        else { setLang($('set-lang').value); applyI18n(); refreshSystem(); }
       } catch (e) {}
     });
 
-    refreshQueue(); refreshLibrary(); refreshSystem(); icons();
-    setInterval(refreshQueue, 2000);
+    refreshQueue(); refreshLibrary(); refreshSystem(); applyI18n(); connectSSE(); icons();
     setInterval(refreshSystem, 10000);
   });
 })();
