@@ -302,6 +302,8 @@ def api_settings_get():
         "status": "ok",
         "downloadFolder": engine.download_dir,
         "maxSpeedMBs": getattr(engine, 'max_speed_mbps', 0),
+        "dataDir": getattr(engine, 'data_dir', ''),
+        "portable": bool(getattr(engine, 'portable_mode', False)),
     }
 
 

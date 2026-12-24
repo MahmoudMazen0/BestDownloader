@@ -96,14 +96,43 @@ $notify.Dispose()
         pass  # Notifications are best-effort
 
 
+def resolve_data_dir(base_dir=None, local_app_data=None):
+    """Portable-first data dir: <base>/BestDownloader-data when writable,
+    else %LOCALAPPDATA%/BestDownloader. Returns (path, is_portable)."""
+    if base_dir is None:
+        base_dir = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) \
+            else os.path.dirname(os.path.abspath(__file__))
+    candidate = os.path.join(base_dir, 'BestDownloader-data')
+    try:
+        os.makedirs(candidate, exist_ok=True)
+        probe = os.path.join(candidate, '.write-probe')
+        with open(probe, 'w', encoding='utf-8') as f:
+            f.write('ok')
+        os.remove(probe)
+        return candidate, True
+    except Exception:
+        pass
+    lad = local_app_data or os.environ.get('LOCALAPPDATA') or os.path.expanduser('~')
+    fallback = os.path.join(lad, 'BestDownloader')
+    try:
+        os.makedirs(fallback, exist_ok=True)
+    except Exception:
+        pass
+    return fallback, False
+
+
 class RealDownloaderEngine:
+    @staticmethod
+    def default_download_dir():
+        return os.path.join(os.path.expanduser('~'), 'Downloads', 'BestDownloader')
+
     def __init__(self, download_dir=None):
+        try:
+            self.data_dir, self.portable_mode = resolve_data_dir()
+        except Exception:
+            self.data_dir, self.portable_mode = self.default_download_dir(), False
         if not download_dir:
-            user_home = os.path.expanduser('~')
-            if os.path.exists('D:\\'):
-                self.download_dir = 'D:\\Downloads\\BestDownloader'
-            else:
-                self.download_dir = os.path.join(user_home, 'Downloads', 'BestDownloader')
+            self.download_dir = self.default_download_dir()
         else:
             self.download_dir = download_dir
 
