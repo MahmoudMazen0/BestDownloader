@@ -176,6 +176,17 @@ def serve_css(filename):
 def serve_js(filename):
     return static_file(filename, root=os.path.join(BASE_DIR, 'js'))
 
+@app.route('/thumbs/<filename:path>')
+def serve_thumbs(filename):
+    base_name = os.path.basename(filename.replace('\\', '/'))
+    if not base_name.lower().endswith('.jpg'):
+        abort(403, 'Forbidden')
+    returns_dir = os.path.join(getattr(engine, 'data_dir', engine.download_dir), 'thumbs')
+    if not _is_within_directory(returns_dir, os.path.abspath(os.path.join(returns_dir, base_name))):
+        abort(403, 'Forbidden')
+    return static_file(base_name, root=returns_dir)
+
+
 @app.route('/downloads/<filename:path>')
 def serve_downloaded_media(filename):
     # Block dotfiles / queue DB / absolute paths / traversal attempts

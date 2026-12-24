@@ -1308,6 +1308,28 @@ class RealDownloaderEngine:
         self._save_queue()
         return True
 
+    def _ensure_thumbnail(self, fpath, stat):
+        """Cached 1-frame JPG for a video file ('' when unavailable)."""
+        try:
+            if not self.ffmpeg_path or not os.path.exists(self.ffmpeg_path):
+                return ''
+            import hashlib as _hl
+            key = _hl.md5(f"{fpath}|{stat.st_mtime_ns}|{stat.st_size}".encode('utf-8', 'ignore')).hexdigest()
+            thumb_dir = os.path.join(getattr(self, 'data_dir', self.download_dir), 'thumbs')
+            os.makedirs(thumb_dir, exist_ok=True)
+            out = os.path.join(thumb_dir, key + '.jpg')
+            if os.path.exists(out) and os.path.getsize(out) > 1000:
+                return out
+            proc = subprocess.run(
+                [self.ffmpeg_path, '-y', '-ss', '1', '-i', fpath, '-frames:v', '1', '-q:v', '3', out],
+                capture_output=True, timeout=20, startupinfo=self._win_startupinfo(),
+            )
+            if proc.returncode == 0 and os.path.exists(out) and os.path.getsize(out) > 1000:
+                return out
+        except Exception as e:
+            logger.warning(f"Thumbnail generation failed: {e}")
+        return ''
+
     def get_library(self):
         """Scans the real download folder on disk and returns actual files."""
         files = []
@@ -1333,7 +1355,7 @@ class RealDownloaderEngine:
                         mod_time = time.strftime('%Y-%m-%d %H:%M', time.localtime(stat.st_mtime))
                         rel_dir = os.path.relpath(root, self.download_dir)
                         display_title = fname if rel_dir == '.' else f"[{rel_dir}] {fname}"
-                        files.append({
+                        item = {
                             "id": f"lib-{stat.st_mtime_ns}-{stat.st_size}-{fname}",
                             "title": display_title,
                             "type": "archive" if is_archive else ("audio" if is_audio else "video"),
@@ -1342,8 +1364,12 @@ class RealDownloaderEngine:
                             "date": mod_time,
                             "mtime": stat.st_mtime,
                             "path": fpath,
-                            "filename": fname
-                        })
+                            "filename": fname,
+                            "thumb": '',
+                        }
+                        if item["type"] == 'video':
+                            item["thumb"] = self._ensure_thumbnail(fpath, stat)
+                        files.append(item)
             # Sort newest first by real timestamp (string dates tie within the same minute)
             files.sort(key=lambda x: x.get('mtime', 0), reverse=True)
         except Exception as e:

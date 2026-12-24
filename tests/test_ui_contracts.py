@@ -46,5 +46,34 @@ class TestTokens(unittest.TestCase):
         self.assertIn("/api/download", app)
 
 
+class TestLibraryThumbs(unittest.TestCase):
+    def test_queue_light_strips_internal_spec(self):
+        import sys
+        sys.path.insert(0, ROOT)
+        import backend_server as bs
+        light = bs._queue_light([{"id": "1", "thumbnail": "x", "_spec": {"url": "u"}}])
+        self.assertNotIn("_spec", light[0])
+        self.assertNotIn("thumbnail", light[0])
+
+    def test_library_generates_video_thumbnail(self):
+        import sys, tempfile, subprocess
+        sys.path.insert(0, ROOT)
+        import downloader_engine as de
+        tmp = tempfile.mkdtemp(prefix="bd_thumb_")
+        eng = de.RealDownloaderEngine(download_dir=tmp)
+        if not eng.ffmpeg_path:
+            self.skipTest("ffmpeg unavailable")
+        vid = os.path.join(tmp, "clip.mp4")
+        r = subprocess.run([eng.ffmpeg_path, "-y", "-f", "lavfi", "-i", "testsrc=duration=3:size=320x180:rate=10", "-c:v", "libx264", vid],
+                           capture_output=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:] if r.stderr else "")
+        lib = eng.get_library()
+        clips = [x for x in lib if x.get("filename") == "clip.mp4"]
+        self.assertTrue(clips, lib)
+        thumb = clips[0].get("thumb") or ""
+        self.assertTrue(thumb and thumb.lower().endswith(".jpg"), clips[0])
+        self.assertTrue(os.path.exists(thumb), thumb)
+
+
 if __name__ == "__main__":
     unittest.main()

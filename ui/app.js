@@ -197,7 +197,8 @@
       if (libFilter !== 'all') items = items.filter(function (x) { return x.type === libFilter; });
       $('lib-path').textContent = '';
       $('library-grid').innerHTML = items.length ? items.map(function (x) {
-        return '<div class="lib-card"><div class="lib-thumb"><i data-lucide="' + (x.type === 'audio' ? 'music' : x.type === 'archive' ? 'archive' : 'video') + '"></i></div>' +
+        var thumb = x.thumb ? '<img src="/thumbs/' + escAttr(x.thumb.split(/[\\/]/).pop()) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
+        return '<div class="lib-card"><div class="lib-thumb">' + thumb + '<i data-lucide="' + (x.type === 'audio' ? 'music' : x.type === 'archive' ? 'archive' : 'video') + '"></i></div>' +
           '<div class="lib-title">' + esc(x.title) + '</div><div class="muted mono">' + esc(x.size) + ' • ' + esc(x.date) + ' • ' + esc(x.quality) + '</div></div>';
       }).join('') : '<p class="muted">لا توجد ملفات بعد — حمّل أول فيديو وسيظهر هنا.</p>';
       icons();
