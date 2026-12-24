@@ -26,6 +26,34 @@ def _get_ytdlp():
     return yt_dlp
 
 
+def refresh_ytdlp_cache(data_dir=None):
+    """Download the latest standalone yt-dlp.exe into <data_dir>/tools.
+
+    Frozen builds cannot pip-upgrade; this caches the newest engine binary
+    for diagnosis/next-packaging. Returns the cached exe path.
+    Raises RuntimeError with a short reason on failure.
+    """
+    import urllib.request as _u
+    base = data_dir or os.path.expanduser('~')
+    tools = os.path.join(base, 'tools')
+    os.makedirs(tools, exist_ok=True)
+    dest = os.path.join(tools, 'yt-dlp.exe')
+    url = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
+    try:
+        req = _u.Request(url, headers={'User-Agent': 'BestDownloader'})
+        with _u.urlopen(req, timeout=120) as r:
+            data = r.read()
+    except Exception as e:
+        raise RuntimeError(f'download failed: {e}') from e
+    if not data or len(data) < 1_000_000:
+        raise RuntimeError('downloaded file looks invalid')
+    tmp = dest + '.tmp'
+    with open(tmp, 'wb') as f:
+        f.write(data)
+    os.replace(tmp, dest)
+    return dest
+
+
 def _default_log_dir():
     try:
         if sys.platform == 'win32':

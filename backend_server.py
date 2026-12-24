@@ -415,7 +415,18 @@ def _run_ytdlp_update():
     try:
         old = _ytdlp_version()
         if getattr(sys, 'frozen', False):
-            _engine_update["last"] = {"status": "error", "error": "التحديث غير مدعوم في النسخة المحمولة (.exe) - حدث التطبيق نفسه"}
+            # Frozen exe cannot pip-upgrade: cache the latest standalone engine
+            # for the next packaging; bundled module stays active this run.
+            try:
+                from downloader_engine import refresh_ytdlp_cache
+                cached = refresh_ytdlp_cache(getattr(engine, 'data_dir', None))
+                _engine_update["last"] = {
+                    "status": "ok", "old": old, "new": "cached",
+                    "restart_required": False,
+                    "log": f"Standalone yt-dlp cached at {cached}; bundled engine remains active until next app release.",
+                }
+            except Exception as e:
+                _engine_update["last"] = {"status": "error", "error": f"تعذر تنزيل أحدث محرك: {str(e)[:300]}"}
             return
         import subprocess as _sp
         proc = _sp.run(

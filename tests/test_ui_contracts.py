@@ -74,6 +74,13 @@ class TestLibraryThumbs(unittest.TestCase):
         self.assertTrue(thumb and thumb.lower().endswith(".jpg"), clips[0])
         self.assertTrue(os.path.exists(thumb), thumb)
 
+    def test_settings_wiring_present(self):
+        app = read("app.js")
+        self.assertIn("/api/engine/version", app)
+        self.assertIn("/api/engine/update", app)
+        self.assertIn("/api/app/version", app)
+        self.assertTrue(hasattr(__import__("downloader_engine"), "refresh_ytdlp_cache"))
+
 
 if __name__ == "__main__":
     unittest.main()

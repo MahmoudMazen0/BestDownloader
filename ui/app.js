@@ -273,15 +273,55 @@
       try { await fetch('/api/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {}
     });
 
-    // Settings wiring (full behavior in Task 6; basic load/save now)
-    (async function () {
+    // Settings: load values + engine/app update wiring
+    async function refreshVersions() {
       try {
-        var r = await fetch('/api/settings'); var d = await r.json();
-        $('set-folder').value = d.downloadFolder || '';
-        $('set-speed').value = d.maxSpeedMBs || 0;
-        $('app-version').textContent = 'BestDownloader ' + '…';
+        var sr = await fetch('/api/settings'); var sd = await sr.json();
+        $('set-folder').value = sd.downloadFolder || '';
+        $('set-speed').value = sd.maxSpeedMBs || 0;
       } catch (e) {}
-    })();
+      try {
+        var er = await fetch('/api/engine/version'); var ed = await er.json();
+        $('engine-version').textContent = 'yt-dlp ' + (ed.ytdlp_version || '?') + ' • ffmpeg ' + (ed.ffmpeg_available ? 'متوفر' : 'غير متوفر') + (ed.hevc_supported ? ' • H.265 مدعوم' : ed.hevc_checking ? ' • جاري فحص H.265…' : ' • H.265 غير مدعوم');
+      } catch (e) {}
+      try {
+        var ar = await fetch('/api/app/version'); var ad = await ar.json();
+        $('app-version').textContent = 'BestDownloader ' + (ad.version || '?');
+      } catch (e) {}
+    }
+    refreshVersions();
+    $('engine-update-btn').addEventListener('click', async function () {
+      var st = $('update-status'); st.textContent = 'جاري تحديث المحرك…';
+      try {
+        await fetch('/api/engine/update', { method: 'POST' });
+        for (var i = 0; i < 45; i++) {
+          await new Promise(function (r) { setTimeout(r, 2000); });
+          var er2 = await fetch('/api/engine/version'); var ed2 = await er2.json();
+          if (!ed2.update || !ed2.update.running) {
+            var last = ed2.update && ed2.update.last;
+            st.textContent = last && last.status === 'ok' ? (last.log || 'تم التحديث بنجاح.') : ((last && last.error) || 'تعذر التحديث.');
+            break;
+          }
+        }
+        refreshVersions();
+      } catch (e) { st.textContent = 'تعذر التحديث.'; }
+    });
+    $('app-update-btn').addEventListener('click', async function () {
+      var st = $('update-status'); st.textContent = 'جاري التحقق من تحديثات التطبيق…';
+      try {
+        var r = await fetch('/api/app/version'); var d = await r.json();
+        if (!d.update_configured) st.textContent = 'خادم التحديثات غير مهيأ بعد.';
+        else if (d.check_error) st.textContent = 'تعذر التحقق: ' + d.check_error;
+        else if (d.update_available) {
+          st.textContent = 'توجد نسخة جديدة ' + d.latest;
+          if (d.download_url) {
+            var a = document.createElement('a');
+            a.href = d.download_url; a.target = '_blank'; a.textContent = ' — فتح صفحة التحميل';
+            st.appendChild(a);
+          }
+        } else st.textContent = 'نسختك هي الأحدث.';
+      } catch (e) { st.textContent = 'تعذر التحقق.'; }
+    });
     $('set-save').addEventListener('click', async function () {
       try {
         var r = await fetch('/api/settings', {
