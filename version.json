@@ -1,1 +1,5 @@
-{"version": "2.6.0", "url": "", "notes": ""}
+{
+  "version": "3.0.0",
+  "url": "https://github.com/MahmoudMazen0/BestDownloader/releases/download/v3.0.0/BestDownloader-v3.0.0.exe",
+  "notes": "Dark Pro redesign: splash-first portable launch, atomic ZIP rebuild, SSE queue drawer, library thumbnails, WebView2 recovery page."
+}
