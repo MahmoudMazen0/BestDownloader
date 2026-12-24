@@ -41,6 +41,15 @@ class TestPortablePaths(unittest.TestCase):
             self.assertFalse(portable)
             self.assertEqual(path, os.path.join(tmp, "BestDownloader"))
 
+    def test_spec_bundles_ui_and_build_gates_libx265(self):
+        with open(os.path.join(ROOT, "BestDownloader.spec"), encoding="utf-8") as f:
+            spec = f.read()
+        self.assertIn("('ui', 'ui')", spec)
+        with open(os.path.join(ROOT, "build.ps1"), encoding="utf-8") as f:
+            build = f.read()
+        self.assertIn("libx265", build)
+        self.assertIn("encoder=libx265", build)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
 
-datas = [('index.html', '.'), ('css', 'css'), ('js', 'js')]
+datas = [('index.html', '.'), ('css', 'css'), ('js', 'js'), ('ui', 'ui')]
 binaries = []
 hiddenimports = []
 tmp_ret = collect_all('yt_dlp')
