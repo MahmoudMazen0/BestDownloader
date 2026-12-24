@@ -30,6 +30,21 @@ class TestTokens(unittest.TestCase):
         base = read("base.css")
         self.assertIn(".skeleton", base)
 
+    def test_new_ui_landmarks_and_offline(self):
+        html = read("index.html")
+        self.assertIn('data-ui="urlbar"', html)
+        self.assertIn('data-ui="formats"', html)
+        self.assertIn('data-ui="queue-drawer"', html)
+        self.assertNotIn("fonts.googleapis.com", html)
+        self.assertNotIn("unpkg.com", html)
+        self.assertIn("js/lucide.min.js", html)
+
+    def test_new_app_escapes_dynamic_text(self):
+        app = read("app.js")
+        self.assertIn("escapeHtml", app)
+        self.assertIn("/api/analyze", app)
+        self.assertIn("/api/download", app)
+
 
 if __name__ == "__main__":
     unittest.main()

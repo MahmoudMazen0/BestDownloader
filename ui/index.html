@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BestDownloader - تنزيل الوسائط السريعة والمضغوطة</title>
+<link rel="stylesheet" href="/ui/tokens.css">
+<link rel="stylesheet" href="/ui/base.css">
+<link rel="stylesheet" href="/ui/components.css">
+<script src="/js/lucide.min.js"></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><span class="brand-mark"><i data-lucide="arrow-down-to-line"></i></span><strong>BestDownloader</strong></div>
+    <nav class="nav" id="main-nav">
+      <button class="nav-btn active" data-view="download"><i data-lucide="download"></i><span>تنزيل وسائط</span></button>
+      <button class="nav-btn" data-view="queue"><i data-lucide="list-checks"></i><span>التحميلات</span><span class="badge" id="queue-badge" style="display:none">0</span></button>
+      <button class="nav-btn" data-view="library"><i data-lucide="folder-check"></i><span>المكتبة</span></button>
+      <button class="nav-btn" data-view="settings"><i data-lucide="settings"></i><span>الإعدادات</span></button>
+    </nav>
+    <div class="disk-card">
+      <div class="disk-head"><span><i data-lucide="hard-drive"></i> مساحة القرص</span><span class="mono" id="disk-text">…</span></div>
+      <div class="disk-bar"><div class="disk-fill" id="disk-fill"></div></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <section class="view active" id="view-download">
+      <header class="hero">
+        <h1>تنزيل الفيديو والصوتيات</h1>
+        <p>الصق رابط يوتيوب أو تيك توك أو فيسبوك — سيبدأ الفحص تلقائياً عند اللصق</p>
+      </header>
+
+      <div class="urlbar card" data-ui="urlbar">
+        <i data-lucide="link-2" class="url-icon"></i>
+        <input id="url-input" type="text" placeholder="ضع الرابط هنا…" autocomplete="off" spellcheck="false">
+        <button id="paste-btn" class="btn-ghost" title="لصق وتحليل"><i data-lucide="clipboard-paste"></i><span>لصق</span></button>
+        <button id="analyze-btn" class="btn-primary"><i data-lucide="scan-search"></i><span>فحص</span></button>
+      </div>
+
+      <div id="error-box" class="error-banner" hidden></div>
+      <div id="loading-box" hidden><div class="skeleton" style="height:96px"></div><div class="skeleton" style="height:64px;margin-top:10px"></div></div>
+
+      <article id="result-card" class="card result" hidden>
+        <img id="result-thumb" alt="">
+        <div class="result-meta">
+          <h2 id="result-title"></h2>
+          <p id="result-sub" class="muted"></p>
+          <p id="playlist-note" class="muted" hidden></p>
+        </div>
+      </article>
+
+      <div id="formats-wrap" data-ui="formats" hidden>
+        <h3 class="section-title">خيارات الفيديو</h3>
+        <div id="video-formats" class="chips"></div>
+        <h3 class="section-title">الصوت فقط</h3>
+        <div id="audio-formats" class="chips"></div>
+
+        <div class="card toggles">
+          <label><input type="checkbox" id="tg-subtitles"> ترجمة <select id="sub-lang"><option value="ar">العربية</option><option value="en" selected>English</option><option value="all">الكل</option></select></label>
+          <label><input type="checkbox" id="tg-hevc"> ضغط H.265 <small>يقلل الحجم 30–50%</small></label>
+          <label><input type="checkbox" id="tg-zip"> أرشفة ZIP</label>
+          <label><input type="checkbox" id="tg-delete"> حذف الأصل بعد الأرشفة</label>
+        </div>
+
+        <div class="actions"><button id="download-btn" class="btn-primary big"><i data-lucide="download"></i><span>تنزيل الآن</span></button></div>
+      </div>
+
+      <details class="card drawer" data-ui="queue-drawer" id="queue-drawer" open>
+        <summary>التحميلات الجارية</summary>
+        <div id="queue-list"><p class="muted">لا توجد تحميلات نشطة حالياً</p></div>
+      </details>
+    </section>
+
+    <section class="view" id="view-queue">
+      <h1 class="page-title">التحميلات الجارية</h1>
+      <div id="queue-list-full"><p class="muted">لا توجد تحميلات نشطة حالياً</p></div>
+      <div class="row-gap">
+        <button id="clear-queue-btn" class="btn-ghost danger">تنظيف المنتهية</button>
+        <button id="open-folder-btn" class="btn-ghost"><i data-lucide="folder-open"></i> فتح مجلد التنزيل</button>
+      </div>
+    </section>
+
+    <section class="view" id="view-library">
+      <header class="row-between">
+        <h1 class="page-title">المكتبة</h1>
+        <div class="filters" id="lib-filters">
+          <button class="chip-btn active" data-filter="all">الكل</button>
+          <button class="chip-btn" data-filter="video">فيديو</button>
+          <button class="chip-btn" data-filter="audio">صوت</button>
+          <button class="chip-btn" data-filter="archive">أرشيف</button>
+          <button id="lib-refresh" class="btn-ghost" title="تحديث"><i data-lucide="refresh-cw"></i></button>
+        </div>
+      </header>
+      <p class="muted" id="lib-path"></p>
+      <div id="library-grid" class="lib-grid"></div>
+    </section>
+
+    <section class="view" id="view-settings">
+      <h1 class="page-title">الإعدادات</h1>
+      <div class="card stack">
+        <label class="field"><span>لغة التطبيق</span>
+          <select id="set-lang"><option value="ar">العربية</option><option value="en">English</option></select>
+        </label>
+        <label class="field"><span>مجلد التنزيل</span>
+          <input id="set-folder" type="text" dir="ltr">
+        </label>
+        <label class="field"><span>الحد الأقصى للسرعة (0 = غير محدود) MB/s</span>
+          <input id="set-speed" type="number" min="0" max="1000" step="0.5" value="0">
+        </label>
+        <div><button id="set-save" class="btn-primary">حفظ الإعدادات</button></div>
+      </div>
+      <div class="card stack">
+        <h3>المحرك والتحديثات</h3>
+        <p class="muted mono" id="engine-version">…</p>
+        <div class="row-gap">
+          <button id="engine-update-btn" class="btn-ghost"><i data-lucide="refresh-cw"></i> تحديث المحرك (yt-dlp)</button>
+          <button id="app-update-btn" class="btn-ghost"><i data-lucide="arrow-up-circle"></i> التحقق من تحديث التطبيق</button>
+        </div>
+        <p class="muted" id="update-status"></p>
+        <p class="muted mono" id="app-version"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/js/utils.js"></script>
+<script src="/js/i18n.js"></script>
+<script src="/ui/app.js"></script>
+</body>
+</html>

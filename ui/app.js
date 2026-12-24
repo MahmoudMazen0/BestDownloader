@@ -1,0 +1,300 @@
+/* BestDownloader v3 — single-screen controller (Dark Pro) */
+(function () {
+  var analyzed = null;
+  var selected = null; // {quality, ext, height}
+  var libFilter = 'all';
+
+  function $(id) { return document.getElementById(id); }
+  function esc(v) { return window.escapeHtml ? window.escapeHtml(v) : String(v == null ? '' : v); }
+  function escAttr(v) { return window.escapeAttr ? window.escapeAttr(v) : esc(v); }
+  function icons() { if (window.lucide) window.lucide.createIcons(); }
+  function setLang(lang) {
+    try { localStorage.setItem('bestdownloader_lang', lang); } catch (e) {}
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }
+
+  function showError(msg) {
+    var box = $('error-box');
+    box.hidden = !msg;
+    box.textContent = msg || '';
+  }
+  function setLoading(on) {
+    $('loading-box').hidden = !on;
+    $('analyze-btn').disabled = on;
+  }
+  function newTaskId() {
+    try { if (window.crypto && window.crypto.randomUUID) return 'q-' + window.crypto.randomUUID(); } catch (e) {}
+    return 'q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+  }
+
+  function renderFormats(item) {
+    var vf = $('video-formats'), af = $('audio-formats');
+    vf.innerHTML = ''; af.innerHTML = '';
+    selected = null;
+    function chip(c, box) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'format-chip' + (c.recommended && !selected ? ' selected' : '');
+      b.innerHTML = '<span>' + esc(c.title) + '</span><span class="size">' + esc(c.size || '') + '</span>';
+      b.addEventListener('click', function () {
+        box.querySelectorAll('.format-chip').forEach(function (x) { x.classList.remove('selected'); });
+        document.querySelectorAll('.format-chip').forEach(function (x) { x.classList.remove('selected'); });
+        b.classList.add('selected');
+        selected = { quality: c.title, ext: c.ext || 'mp4', height: c.height || null };
+      });
+      if (c.recommended && !selected) selected = { quality: c.title, ext: c.ext || 'mp4', height: c.height || null };
+      box.appendChild(b);
+    }
+    (item.video_cards || []).forEach(function (c) { chip(c, vf); });
+    (item.audio_cards || []).forEach(function (c) { chip(c, af); });
+    if (!selected && (item.video_cards || []).length) {
+      var c0 = item.video_cards[0];
+      selected = { quality: c0.title, ext: c0.ext || 'mp4', height: c0.height || null };
+    }
+  }
+
+  async function analyze(url) {
+    url = (url || '').trim();
+    if (!url) return;
+    showError(''); setLoading(true);
+    try {
+      var res = await fetch('/api/analyze', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: url })
+      });
+      var data = await res.json();
+      if (data.error) { showError(data.error); return; }
+      analyzed = data;
+      $('result-thumb').src = window.sanitizeUrl(data.thumbnail, window.PLACEHOLDER_THUMB || '');
+      $('result-thumb').onerror = function () { this.onerror = null; this.src = window.PLACEHOLDER_THUMB || ''; };
+      $('result-title').textContent = data.title || '';
+      var isPl = data.type === 'playlist';
+      $('result-sub').textContent = (data.channel || '') + (data.duration ? ' • ' + data.duration : '');
+      var note = $('playlist-note');
+      if (isPl) {
+        note.hidden = false;
+        note.textContent = 'قائمة تشغيل: ' + ((data.items || []).length) + ' فيديو — سيتم تنزيلها بالجودة المحددة.';
+      } else { note.hidden = true; }
+      $('result-card').hidden = false;
+      var fw = $('formats-wrap');
+      if (!isPl) { renderFormats(data); fw.hidden = false; }
+      else { renderFormats(playlistAsSingle(data)); fw.hidden = false; }
+    } catch (e) {
+      showError(window.t ? window.t('analyzeError') : 'تعذر الاتصال بمحرك التنزيل الخلفي.');
+    } finally { setLoading(false); icons(); }
+  }
+
+  function playlistAsSingle(pl) {
+    return {
+      video_cards: [
+        { id: 'v-1080', title: '1080p Full HD', ext: 'mp4', height: 1080, size: 'حسب الفيديو', recommended: true },
+        { id: 'v-720', title: '720p HD', ext: 'mp4', height: 720, size: 'حسب الفيديو' },
+        { id: 'v-480', title: '480p SD', ext: 'mp4', height: 480, size: 'حسب الفيديو' }
+      ],
+      audio_cards: [
+        { id: 'a-mp3', title: 'MP3 High Quality', ext: 'mp3', height: null, size: 'حسب المدة' }
+      ]
+    };
+  }
+
+  async function startDownload() {
+    if (!analyzed || !selected) return;
+    var isPl = analyzed.type === 'playlist';
+    var base = {
+      title: analyzed.title, url: analyzed.url, quality: selected.quality,
+      ext: selected.ext, height: selected.height, thumbnail: analyzed.thumbnail || '',
+      subtitles: $('tg-subtitles').checked, subtitle_lang: $('sub-lang').value,
+      compress_hevc: $('tg-hevc').checked, compress_zip: $('tg-zip').checked,
+      delete_after_zip: $('tg-delete').checked
+    };
+    try {
+      if (isPl) {
+        var items = analyzed.items || [];
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          await fetch('/api/download', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(Object.assign({}, base, {
+              id: newTaskId(), title: (i + 1) + ' - ' + it.title, url: it.url,
+              thumbnail: it.thumbnail || '',
+              playlist_title: analyzed.title, playlist_url: analyzed.url,
+              playlist_index: it.index, playlist_total: items.length
+            }))
+          });
+        }
+      } else {
+        await fetch('/api/download', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.assign({}, base, { id: newTaskId() }))
+        });
+      }
+      await refreshQueue();
+      switchView('queue');
+    } catch (e) { showError(String(e && e.message || e)); }
+  }
+
+  function fmtETA(s) {
+    if (!s || s <= 0 || !isFinite(s)) return '--:--';
+    var t = Math.round(s), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    return h > 0 ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
+  }
+
+  function queueItemHtml(t) {
+    var label = t.status === 'completed' ? 'اكتمل بنجاح'
+      : t.status === 'queued' ? 'في الانتظار…'
+      : t.status === 'compressing' ? 'جاري الضغط H.265…'
+      : t.status === 'zipping' ? 'جاري الأرشفة…'
+      : t.status === 'error' || t.status === 'failed' ? 'فشل'
+      : t.status === 'cancelled' ? 'تم الإلغاء' : ((t.speedMBs || 0) + ' MB/s');
+    var barCls = t.status === 'completed' ? ' done' : (t.status === 'error' || t.status === 'failed') ? ' err' : '';
+    var btns = '';
+    if (['downloading', 'queued', 'compressing', 'zipping'].indexOf(t.status) >= 0)
+      btns += '<button class="btn-ghost q-cancel" data-id="' + escAttr(t.id) + '">إلغاء</button>';
+    if (['error', 'failed', 'cancelled'].indexOf(t.status) >= 0)
+      btns += '<button class="btn-ghost q-retry" data-id="' + escAttr(t.id) + '">إعادة المحاولة</button>';
+    return '<div class="q-item"><div class="q-head"><span class="q-title" title="' + escAttr(t.title) + '">' + esc(t.title) +
+      '</span><span class="mono">' + esc(label) + '</span></div>' +
+      '<div class="q-bar"><div class="q-fill' + barCls + '" style="width:' + (Number(t.progress) || 0) + '%"></div></div>' +
+      '<div class="q-sub"><span>' + esc(t.progress || 0) + '% • ' + esc(t.downloadedMB || 0) + ' / ' + esc(t.totalSizeMB || '—') + ' MB</span>' +
+      '<span>' + (t.status === 'downloading' ? 'متبقي ' + fmtETA(t.etaSeconds) : esc(t.error_msg || t.hevc_skipped || t.zip_skipped || '')) + '</span></div>' +
+      (btns ? '<div class="row-gap">' + btns + '</div>' : '') + '</div>';
+  }
+
+  async function refreshQueue() {
+    try {
+      var res = await fetch('/api/queue');
+      var data = await res.json();
+      var q = data.queue || [];
+      var html = q.length ? q.map(queueItemHtml).join('') : '<p class="muted">لا توجد تحميلات نشطة حالياً</p>';
+      $('queue-list').innerHTML = html;
+      $('queue-list-full').innerHTML = html;
+      var active = q.filter(function (t) { return ['downloading', 'queued', 'compressing', 'zipping'].indexOf(t.status) >= 0; }).length;
+      var badge = $('queue-badge');
+      badge.style.display = active ? '' : 'none';
+      badge.textContent = active;
+      document.querySelectorAll('.q-cancel').forEach(function (b) {
+        b.addEventListener('click', async function () {
+          await fetch('/api/queue/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task_id: b.getAttribute('data-id') }) });
+          refreshQueue();
+        });
+      });
+      document.querySelectorAll('.q-retry').forEach(function (b) {
+        b.addEventListener('click', async function () {
+          await fetch('/api/queue/retry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task_id: b.getAttribute('data-id') }) });
+          refreshQueue();
+        });
+      });
+    } catch (e) {}
+  }
+
+  async function refreshLibrary() {
+    try {
+      var res = await fetch('/api/library');
+      var data = await res.json();
+      var items = data.library || [];
+      if (libFilter !== 'all') items = items.filter(function (x) { return x.type === libFilter; });
+      $('lib-path').textContent = '';
+      $('library-grid').innerHTML = items.length ? items.map(function (x) {
+        return '<div class="lib-card"><div class="lib-thumb"><i data-lucide="' + (x.type === 'audio' ? 'music' : x.type === 'archive' ? 'archive' : 'video') + '"></i></div>' +
+          '<div class="lib-title">' + esc(x.title) + '</div><div class="muted mono">' + esc(x.size) + ' • ' + esc(x.date) + ' • ' + esc(x.quality) + '</div></div>';
+      }).join('') : '<p class="muted">لا توجد ملفات بعد — حمّل أول فيديو وسيظهر هنا.</p>';
+      icons();
+    } catch (e) {}
+  }
+
+  async function refreshSystem() {
+    try {
+      var res = await fetch('/api/system');
+      var d = await res.json();
+      if (d.disk && d.disk.total_gb > 0) {
+        $('disk-text').textContent = d.disk.free_gb + ' / ' + d.disk.total_gb + ' GB';
+        var used = Math.round((d.disk.total_gb - d.disk.free_gb) / d.disk.total_gb * 100);
+        $('disk-fill').style.width = Math.min(100, Math.max(0, used)) + '%';
+      }
+      $('lib-path').textContent = d.download_dir || '';
+    } catch (e) {}
+  }
+
+  function switchView(name) {
+    document.querySelectorAll('#main-nav .nav-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-view') === name);
+    });
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.remove('active'); });
+    var el = $('view-' + name);
+    if (el) el.classList.add('active');
+    if (name === 'queue') refreshQueue();
+    if (name === 'library') refreshLibrary();
+    icons();
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var lang = 'ar';
+    try { lang = localStorage.getItem('bestdownloader_lang') || 'ar'; } catch (e) {}
+    setLang(lang);
+    var sel = $('set-lang'); if (sel) sel.value = lang;
+
+    var input = $('url-input');
+    input.focus();
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') analyze(input.value); });
+    input.addEventListener('paste', function () {
+      setTimeout(function () {
+        var v = input.value.trim();
+        if (/^https?:\/\//i.test(v)) analyze(v);
+      }, 60);
+    });
+    $('analyze-btn').addEventListener('click', function () { analyze(input.value); });
+    $('paste-btn').addEventListener('click', async function () {
+      try {
+        var t = await navigator.clipboard.readText();
+        if (t) { input.value = t.trim(); analyze(t.trim()); }
+      } catch (e) { input.focus(); }
+    });
+    $('download-btn').addEventListener('click', startDownload);
+
+    document.querySelectorAll('#main-nav .nav-btn').forEach(function (b) {
+      b.addEventListener('click', function () { switchView(b.getAttribute('data-view')); });
+    });
+    $('lib-filters').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-filter]');
+      if (!b) return;
+      libFilter = b.getAttribute('data-filter');
+      document.querySelectorAll('#lib-filters .chip-btn').forEach(function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      refreshLibrary();
+    });
+    $('lib-refresh').addEventListener('click', refreshLibrary);
+    $('clear-queue-btn').addEventListener('click', async function () {
+      await fetch('/api/queue/clear', { method: 'POST' }); refreshQueue();
+    });
+    $('open-folder-btn').addEventListener('click', async function () {
+      try { await fetch('/api/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {}
+    });
+
+    // Settings wiring (full behavior in Task 6; basic load/save now)
+    (async function () {
+      try {
+        var r = await fetch('/api/settings'); var d = await r.json();
+        $('set-folder').value = d.downloadFolder || '';
+        $('set-speed').value = d.maxSpeedMBs || 0;
+        $('app-version').textContent = 'BestDownloader ' + '…';
+      } catch (e) {}
+    })();
+    $('set-save').addEventListener('click', async function () {
+      try {
+        var r = await fetch('/api/settings', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ downloadFolder: $('set-folder').value, maxSpeedMBs: parseFloat($('set-speed').value || '0') })
+        });
+        var d = await r.json();
+        if (d.error) alert(d.error);
+        else { setLang($('set-lang').value); refreshSystem(); }
+      } catch (e) {}
+    });
+
+    refreshQueue(); refreshLibrary(); refreshSystem(); icons();
+    setInterval(refreshQueue, 2000);
+    setInterval(refreshSystem, 10000);
+  });
+})();

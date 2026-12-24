@@ -147,8 +147,11 @@ def serve_ui(filename):
 
 @app.route('/')
 def serve_index():
+    # v3 UI (ui/index.html) when present; fall back to legacy index.html.
+    ui_index = os.path.join(BASE_DIR, 'ui', 'index.html')
+    index_path = ui_index if os.path.exists(ui_index) else os.path.join(BASE_DIR, 'index.html')
     try:
-        with open(os.path.join(BASE_DIR, 'index.html'), 'r', encoding='utf-8') as f:
+        with open(index_path, 'r', encoding='utf-8') as f:
             html = f.read()
     except Exception:
         return static_file('index.html', root=BASE_DIR)
