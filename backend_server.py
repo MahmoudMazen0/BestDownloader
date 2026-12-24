@@ -135,6 +135,16 @@ def options_handler(path):
 
 # ----------------- Static Frontend Routes -----------------
 
+@app.route('/splash')
+def serve_splash():
+    return static_file('splash.html', root=os.path.join(BASE_DIR, 'ui'))
+
+
+@app.route('/ui/<filename:path>')
+def serve_ui(filename):
+    return static_file(filename, root=os.path.join(BASE_DIR, 'ui'))
+
+
 @app.route('/')
 def serve_index():
     try:

@@ -135,12 +135,37 @@ def create_image():
 
 _app_mutex = None
 
+
+def load_splash_html():
+    try:
+        path = os.path.join(get_base_dir(), 'ui', 'splash.html')
+        with open(path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except Exception:
+        return '<html><body style="background:#0A0A0F;color:#F4F4F5;font-family:sans-serif;text-align:center;padding-top:40vh"><h2>BestDownloader</h2><p>جاري التحميل…</p></body></html>'
+
+
+def create_splash_window():
+    """First-paint window shown instantly while the backend starts (never blank)."""
+    return webview.create_window(
+        title='BestDownloader - تنزيل الوسائط السريعة والمضغوطة',
+        html=load_splash_html(),
+        width=1020,
+        height=680,
+        min_size=(700, 500),
+        background_color='#0A0F1D',
+        resizable=True,
+    )
+
 def main():
     global _app_mutex
     _app_mutex = ensure_single_instance()
     ensure_webview2()
 
     preferred_port = get_free_port()
+
+    # Splash first: window paints immediately, backend loads behind it.
+    window = create_splash_window()
 
     # Per-process API token (backend enforces it on /api/* when set).
     import secrets as _secrets
@@ -162,16 +187,8 @@ def main():
         sys.exit(1)
     PORT = holder.get('port', preferred_port)
 
-    # Launch Native PyWebView Window
-    window = webview.create_window(
-        title='BestDownloader - تنزيل الوسائط السريعة والمضغوطة',
-        url=f'http://127.0.0.1:{PORT}',
-        width=1020,
-        height=680,
-        min_size=(700, 500),
-        background_color='#0A0F1D',
-        resizable=True
-    )
+    # Swap splash for the real UI in the same window (no second blank window).
+    window.load_url(f'http://127.0.0.1:{PORT}')
 
     _hide_hint_shown = {"done": False}
 
